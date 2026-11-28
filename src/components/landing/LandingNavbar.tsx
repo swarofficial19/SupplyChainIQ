@@ -4,6 +4,7 @@ import type { ModuleId } from '../../types/supplyChain';
 
 interface LandingNavbarProps {
   onLaunchPlatform: (module?: ModuleId) => void;
+  onNavigateLogin: () => void;
   onScrollTo: (sectionId: string) => void;
 }
 
@@ -56,6 +57,7 @@ export const BrandLogoMark: React.FC = () => (
 
 export const LandingNavbar: React.FC<LandingNavbarProps> = ({
   onLaunchPlatform,
+  onNavigateLogin,
   onScrollTo,
 }) => {
   const [scrolled, setScrolled] = useState(false);
@@ -116,8 +118,16 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
           ))}
         </nav>
 
-        {/* Zone 3: Primary Action + Mobile Trigger */}
+        {/* Zone 3: Sign In + Primary Action + Mobile Trigger */}
         <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={onNavigateLogin}
+            className="hidden sm:inline-flex items-center px-3 py-2 text-xs font-medium text-[#9CA3AF] hover:text-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 rounded-lg"
+          >
+            Sign In
+          </button>
+
           <button
             type="button"
             onClick={() => onLaunchPlatform('command-center')}
@@ -154,7 +164,17 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
               </button>
             ))}
           </nav>
-          <div className="pt-2 border-t border-white/[0.08]">
+          <div className="pt-2 border-t border-white/[0.08] space-y-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onNavigateLogin();
+              }}
+              className="w-full flex items-center justify-center px-4 py-2.5 text-sm font-medium rounded-xl bg-white/[0.04] border border-white/[0.1] text-white"
+            >
+              Sign In / Demo Login
+            </button>
             <button
               type="button"
               onClick={() => {

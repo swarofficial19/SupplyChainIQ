@@ -23,6 +23,7 @@ import { ScenarioLabShowcaseSection } from './ScenarioLabShowcaseSection';
 
 interface LandingPageProps {
   onLaunchPlatform: (module?: ModuleId) => void;
+  onNavigateLogin: () => void;
 }
 
 const PROBLEMS = [
@@ -134,7 +135,10 @@ const WORKFLOW_STEPS = [
   },
 ];
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchPlatform }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({
+  onLaunchPlatform,
+  onNavigateLogin,
+}) => {
   const [activePillarKey, setActivePillarKey] = useState<string>('PREDICT');
 
   const scrollToSection = (sectionId: string) => {
@@ -161,7 +165,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchPlatform }) =>
       </div>
 
       {/* SECTION 1 — STICKY NAVBAR */}
-      <LandingNavbar onLaunchPlatform={onLaunchPlatform} onScrollTo={scrollToSection} />
+      <LandingNavbar
+        onLaunchPlatform={onLaunchPlatform}
+        onNavigateLogin={onNavigateLogin}
+        onScrollTo={scrollToSection}
+      />
 
       <main className="relative z-10">
         {/* SECTION 2 — HERO */}
@@ -580,16 +588,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchPlatform }) =>
             </ul>
           </div>
 
-          <div className="md:col-span-2 space-y-3 text-xs">
+          <div className="md:col-span-2 space-y-2.5 text-xs">
             <div className="font-semibold text-white">Workspace</div>
-            <button
-              type="button"
-              onClick={() => onLaunchPlatform('command-center')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl btn-primary-gradient whitespace-nowrap"
-            >
-              <span>Launch Platform</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex flex-col items-start gap-2.5">
+              <button
+                type="button"
+                onClick={() => onLaunchPlatform('command-center')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl btn-primary-gradient whitespace-nowrap"
+              >
+                <span>Launch Platform</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={onNavigateLogin}
+                className="text-[#948FA6] hover:text-white transition-colors"
+              >
+                Sign In / Demo Login
+              </button>
+            </div>
           </div>
         </div>
 

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { SupplyChainProvider, useSupplyChain } from './context/SupplyChainContext';
 import { AppShell } from './components/layout/AppShell';
 import { LandingPage } from './components/landing/LandingPage';
+import { LoginPage } from './components/auth/LoginPage';
 import type { ModuleId } from './types/supplyChain';
 import { CommandCenter } from './components/modules/CommandCenter';
 import { InventoryModule } from './components/modules/InventoryModule';
@@ -16,6 +17,8 @@ import { FinancialIntelligenceModule } from './components/modules/FinancialIntel
 import { ReportsModule } from './components/modules/ReportsModule';
 import { CopilotModule } from './components/modules/CopilotModule';
 import { SettingsModule } from './components/modules/SettingsModule';
+
+type AppView = 'landing' | 'login' | 'platform';
 
 const VALID_MODULES: ModuleId[] = [
   'command-center',
@@ -35,22 +38,25 @@ const VALID_MODULES: ModuleId[] = [
   'settings',
 ];
 
-function parseRouteFromLocation(): { isPlatform: boolean; module: ModuleId } {
+function parseRouteFromLocation(): { view: AppView; module: ModuleId } {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   if (path === '/') {
-    return { isPlatform: false, module: 'command-center' };
+    return { view: 'landing', module: 'command-center' };
+  }
+  if (path === '/login' || path === '/signin') {
+    return { view: 'login', module: 'command-center' };
   }
   if (path === '/app' || path === '/dashboard') {
-    return { isPlatform: true, module: 'command-center' };
+    return { view: 'platform', module: 'command-center' };
   }
   if (path === '/scenario-lab' || path === '/app/scenario-lab') {
-    return { isPlatform: true, module: 'scenario-lab' };
+    return { view: 'platform', module: 'scenario-lab' };
   }
   const segment = path.replace(/^\/app\//, '').replace(/^\//, '') as ModuleId;
   if (VALID_MODULES.includes(segment)) {
-    return { isPlatform: true, module: segment };
+    return { view: 'platform', module: segment };
   }
-  return { isPlatform: true, module: 'command-center' };
+  return { view: 'platform', module: 'command-center' };
 }
 
 const ActiveModuleRouter: React.FC = () => {
@@ -94,15 +100,14 @@ const ActiveModuleRouter: React.FC = () => {
 
 const AppRoutes: React.FC = () => {
   const { activeModule, navigateTo } = useSupplyChain();
-  const [isPlatformView, setIsPlatformView] = useState<boolean>(() => {
-    return parseRouteFromLocation().isPlatform;
-  });
+  const [view, setView] = useState<AppView>(() => parseRouteFromLocation().view);
+  const [redirectModule, setRedirectModule] = useState<ModuleId>('command-center');
 
-  // Sync initial deep-linked module (e.g. /app/scenario-lab or /dashboard)
+  // Sync initial deep-linked module (e.g. /app/scenario-lab, /dashboard, or /login)
   useEffect(() => {
     const parsed = parseRouteFromLocation();
-    setIsPlatformView(parsed.isPlatform);
-    if (parsed.isPlatform) {
+    setView(parsed.view);
+    if (parsed.view === 'platform') {
       navigateTo(parsed.module);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -112,8 +117,8 @@ const AppRoutes: React.FC = () => {
   useEffect(() => {
     const onPopState = () => {
       const parsed = parseRouteFromLocation();
-      setIsPlatformView(parsed.isPlatform);
-      if (parsed.isPlatform) {
+      setView(parsed.view);
+      if (parsed.view === 'platform') {
         navigateTo(parsed.module);
       }
     };
@@ -124,13 +129,13 @@ const AppRoutes: React.FC = () => {
 
   // Keep URL synchronized when navigating modules inside the platform
   useEffect(() => {
-    if (!isPlatformView) return;
+    if (view !== 'platform') return;
     const expectedPath =
       activeModule === 'command-center' ? '/app' : `/app/${activeModule}`;
     if (window.location.pathname !== expectedPath) {
       window.history.replaceState({ view: 'platform', module: activeModule }, '', expectedPath);
     }
-  }, [activeModule, isPlatformView]);
+  }, [activeModule, view]);
 
   const handleLaunchPlatform = useCallback(
     (module: ModuleId = 'command-center') => {
@@ -139,7 +144,7 @@ const AppRoutes: React.FC = () => {
       if (window.location.pathname !== targetPath) {
         window.history.pushState({ view: 'platform', module }, '', targetPath);
       }
-      setIsPlatformView(true);
+      setView('platform');
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
     [navigateTo]
@@ -149,16 +154,43 @@ const AppRoutes: React.FC = () => {
     if (window.location.pathname !== '/') {
       window.history.pushState({ view: 'landing' }, '', '/');
     }
-    setIsPlatformView(false);
+    setView('landing');
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  if (!isPlatformView) {
-    return <LandingPage onLaunchPlatform={handleLaunchPlatform} />;
+  const handleNavigateLogin = useCallback((targetModule: ModuleId = 'command-center') => {
+    setRedirectModule(targetModule);
+    if (window.location.pathname !== '/login') {
+      window.history.pushState({ view: 'login' }, '', '/login');
+    }
+    setView('login');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  if (view === 'landing') {
+    return (
+      <LandingPage
+        onLaunchPlatform={handleLaunchPlatform}
+        onNavigateLogin={() => handleNavigateLogin('command-center')}
+      />
+    );
+  }
+
+  if (view === 'login') {
+    return (
+      <LoginPage
+        onNavigateHome={handleNavigateLanding}
+        onLoginSuccess={handleLaunchPlatform}
+        defaultRedirectModule={redirectModule}
+      />
+    );
   }
 
   return (
-    <AppShell onNavigateLanding={handleNavigateLanding}>
+    <AppShell
+      onNavigateLanding={handleNavigateLanding}
+      onNavigateLogin={() => handleNavigateLogin(activeModule)}
+    >
       <ActiveModuleRouter />
     </AppShell>
   );

@@ -13,6 +13,7 @@ import {
   IndianRupee,
   Layers,
   LayoutDashboard,
+  LogOut,
   Menu,
   Package,
   Search,
@@ -200,7 +201,8 @@ const SupplyChainIQLogo: React.FC = () => (
 export const AppShell: React.FC<{
   children: React.ReactNode;
   onNavigateLanding?: () => void;
-}> = ({ children, onNavigateLanding }) => {
+  onNavigateLogin?: () => void;
+}> = ({ children, onNavigateLanding, onNavigateLogin }) => {
   const {
     state,
     activeModule,
@@ -211,6 +213,8 @@ export const AppShell: React.FC<{
     clearNotifications,
     toastMessage,
     dismissToast,
+    authUser,
+    logout,
   } = useSupplyChain();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -705,15 +709,19 @@ export const AppShell: React.FC<{
                   </div>
                 )}
                 <span className="hidden md:inline text-xs font-medium text-white whitespace-nowrap">
-                  V. Rao
+                  {authUser ? authUser.name : 'V. Rao'}
                 </span>
               </button>
 
               {profileOpen && (
                 <div className="absolute right-0 mt-2 w-60 glass-surface rounded-2xl shadow-2xl py-2 z-40 border border-white/[0.12]">
                   <div className="px-4 py-2.5 border-b border-white/[0.08]">
-                    <div className="text-xs font-semibold text-white">Vikramaditya Rao</div>
-                    <div className="text-[11px] text-[#948FA6]">VP Supply Chain Operations</div>
+                    <div className="text-xs font-semibold text-white truncate">
+                      {authUser ? authUser.name : 'Vikramaditya Rao'}
+                    </div>
+                    <div className="text-[11px] text-[#948FA6] truncate">
+                      {authUser ? authUser.role : 'VP Supply Chain Operations'}
+                    </div>
                   </div>
                   <button
                     type="button"
@@ -747,6 +755,19 @@ export const AppShell: React.FC<{
                   >
                     <Settings className="w-3.5 h-3.5 text-[#948FA6]" />
                     Platform Settings
+                  </button>
+                  <div className="my-1 border-t border-white/[0.08]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      logout();
+                      onNavigateLogin?.();
+                    }}
+                    className="w-full text-left px-4 py-2 text-xs text-[#F87171] hover:text-white hover:bg-white/[0.05] flex items-center gap-2"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    {authUser ? 'Sign Out / Switch Demo' : 'Go to Login Page'}
                   </button>
                 </div>
               )}

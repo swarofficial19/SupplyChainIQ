@@ -3,6 +3,7 @@ import { DEMO_TODAY, INITIAL_SUPPLY_CHAIN_STATE } from '../data/seedData';
 import type {
   AppNotification,
   AppSettings,
+  AuthUser,
   CustomerOrder,
   CustomerOrderStatus,
   ModuleId,
@@ -23,6 +24,37 @@ import { computeActiveRisks, computeFinancialSummary, computeReplenishmentRecomm
 import { addDaysISO } from '../utils/formatters';
 
 const STORAGE_KEY = 'supplychainiq_state_v1';
+const AUTH_STORAGE_KEY = 'supplychainiq_auth_v1';
+const USERS_STORAGE_KEY = 'supplychainiq_local_users_v1';
+
+interface StoredLocalAccount {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  password: string;
+}
+
+const DEMO_PERSONAS: Record<'executive' | 'analyst', AuthUser> = {
+  executive: {
+    id: 'USR-DEMO-01',
+    name: 'Vikramaditya Rao',
+    email: 'vikram.rao@meridian-distrib.in',
+    role: 'VP Supply Chain Operations',
+    company: 'Meridian ElectroDistrib India Pvt. Ltd.',
+    isDemo: true,
+    signedInAt: DEMO_TODAY,
+  },
+  analyst: {
+    id: 'USR-DEMO-02',
+    name: 'Ananya Deshmukh',
+    email: 'ananya.d@meridian-distrib.in',
+    role: 'Procurement & Risk Lead',
+    company: 'Meridian ElectroDistrib India Pvt. Ltd.',
+    isDemo: true,
+    signedInAt: DEMO_TODAY,
+  },
+};
 
 interface NavigationTarget {
   module: ModuleId;
@@ -84,6 +116,18 @@ interface SupplyChainContextValue {
   toastMessage: string | null;
   showToast: (msg: string) => void;
   dismissToast: () => void;
+
+  // Auth & Demo Session
+  authUser: AuthUser | null;
+  loginWithCredentials: (email: string, password: string) => { ok: boolean; error?: string };
+  registerAccount: (params: {
+    name: string;
+    email: string;
+    role: string;
+    password: string;
+  }) => { ok: boolean; error?: string };
+  loginWithDemo: (persona?: 'executive' | 'analyst') => AuthUser;
+  logout: () => void;
 }
 
 const SupplyChainContext = createContext<SupplyChainContextValue | null>(null);
@@ -102,8 +146,19 @@ function loadInitialState(): SupplyChainState {
   }
 }
 
+function loadInitialAuth(): AuthUser | null {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as AuthUser;
+  } catch {
+    return null;
+  }
+}
+
 export const SupplyChainProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<SupplyChainState>(loadInitialState);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(loadInitialAuth);
   const [activeModule, setActiveModule] = useState<ModuleId>('command-center');
   const [focusedEntityId, setFocusedEntityId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -683,6 +738,140 @@ export const SupplyChainProvider: React.FC<{ children: React.ReactNode }> = ({ c
     showToast('Demonstration dataset restored to defaults');
   };
 
+  const loginWithCredentials: SupplyChainContextValue['loginWithCredentials'] = (
+    email,
+    password
+  ) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !password) {
+      return { ok: false, error: 'Please enter both email and password.' };
+    }
+
+    // Built-in presentation demo credentials
+    if (
+      normalizedEmail === 'vikram.rao@meridian-distrib.in' &&
+      password === 'SupplyChainIQ#2026'
+    ) {
+      const user: AuthUser = {
+        ...DEMO_PERSONAS.executive,
+        signedInAt: new Date().toISOString(),
+      };
+      setAuthUser(user);
+      try {
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+      } catch {
+        // ignore
+      }
+      showToast(`Signed in as ${user.name}`);
+      return { ok: true };
+    }
+
+    try {
+      const rawUsers = localStorage.getItem(USERS_STORAGE_KEY);
+      const accounts = rawUsers ? (JSON.parse(rawUsers) as StoredLocalAccount[]) : [];
+      const matched = accounts.find(
+        (acc) => acc.email.toLowerCase() === normalizedEmail && acc.password === password
+      );
+      if (matched) {
+        const user: AuthUser = {
+          id: matched.id,
+          name: matched.name,
+          email: matched.email,
+          role: matched.role || 'Supply Chain Manager',
+          company: state.settings.companyName,
+          isDemo: false,
+          signedInAt: new Date().toISOString(),
+        };
+        setAuthUser(user);
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+        showToast(`Welcome back, ${user.name}`);
+        return { ok: true };
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    return {
+      ok: false,
+      error: 'Invalid credentials. Use the demo credentials or choose Instant Demo Login below.',
+    };
+  };
+
+  const registerAccount: SupplyChainContextValue['registerAccount'] = ({
+    name,
+    email,
+    role,
+    password,
+  }) => {
+    const trimmedName = name.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!trimmedName || !normalizedEmail || password.length < 6) {
+      return {
+        ok: false,
+        error: 'Provide a full name, valid email, and password (at least 6 characters).',
+      };
+    }
+
+    try {
+      const rawUsers = localStorage.getItem(USERS_STORAGE_KEY);
+      const accounts = rawUsers ? (JSON.parse(rawUsers) as StoredLocalAccount[]) : [];
+      if (accounts.some((a) => a.email.toLowerCase() === normalizedEmail)) {
+        return { ok: false, error: 'An account with this email already exists.' };
+      }
+
+      const newAcc: StoredLocalAccount = {
+        id: `USR-${Date.now()}`,
+        name: trimmedName,
+        email: normalizedEmail,
+        role: role.trim() || 'Operations Manager',
+        password,
+      };
+      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify([...accounts, newAcc]));
+
+      const user: AuthUser = {
+        id: newAcc.id,
+        name: newAcc.name,
+        email: newAcc.email,
+        role: newAcc.role,
+        company: state.settings.companyName,
+        isDemo: false,
+        signedInAt: new Date().toISOString(),
+      };
+      setAuthUser(user);
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+      showToast(`Workspace account created for ${user.name}`);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Unable to save local account in browser storage.' };
+    }
+  };
+
+  const loginWithDemo: SupplyChainContextValue['loginWithDemo'] = (persona = 'executive') => {
+    const user: AuthUser = {
+      ...DEMO_PERSONAS[persona],
+      company: state.settings.companyName,
+      signedInAt: new Date().toISOString(),
+    };
+    setAuthUser(user);
+    try {
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+    } catch {
+      // ignore
+    }
+    showToast(`Signed in with Demo Account (${user.name})`);
+    return user;
+  };
+
+  const logout = () => {
+    setAuthUser(null);
+    try {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    showToast('Signed out of workspace');
+  };
+
   return (
     <SupplyChainContext.Provider
       value={{
@@ -720,6 +909,11 @@ export const SupplyChainProvider: React.FC<{ children: React.ReactNode }> = ({ c
         toastMessage,
         showToast,
         dismissToast: () => setToastMessage(null),
+        authUser,
+        loginWithCredentials,
+        registerAccount,
+        loginWithDemo,
+        logout,
       }}
     >
       {children}

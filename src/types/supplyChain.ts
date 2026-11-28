@@ -334,3 +334,14 @@ export interface CopilotStructuredAnswer {
   risks: string[];
   recommendedActions: string[];
 }
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  company: string;
+  isDemo: boolean;
+  signedInAt: string;
+}
+

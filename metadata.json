@@ -1,0 +1,8 @@
+{
+  "name": "SupplyChainIQ",
+  "description": "AI-powered Supply Chain Intelligence and Decision Support Platform for proactive inventory, procurement, supplier, shipment, and disruption scenario management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
